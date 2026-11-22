@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/cover.jpg" alt="Presenza: the warning that grows out of the notch on a Mac, reading “Heading out?” and “Locking the screen in 5 s”, with a Cancel button" width="880">
+</p>
+
 # Presenza
 
 **Your Mac locks itself when you get up.**

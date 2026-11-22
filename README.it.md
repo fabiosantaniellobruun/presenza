@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/cover.it.jpg" alt="Presenza: l'avviso che esce dal notch di un Mac, con «Te ne stai andando?», «Blocco lo schermo tra 5 s» e il pulsante Annulla" width="880">
+</p>
+
 # Presenza
 
 **Il Mac si blocca quando ti alzi.**
