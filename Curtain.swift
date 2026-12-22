@@ -32,7 +32,7 @@ final class Curtain {
                 view.addSubview(fluid)
             }
             if screen == .underPointer, let clip {
-                let layer = AVPlayerLayer(player: clip), side = min(screen.frame.width, screen.frame.height) * 0.30
+                let layer = AVPlayerLayer(player: clip), side = min(screen.frame.width, screen.frame.height) * 0.21
                 layer.frame = CGRect(x: view.bounds.midX - side / 2, y: view.bounds.midY - side / 2, width: side, height: side)
                 layer.zPosition = 1  // over the fluid's own layer
                 layer.isHidden = true  // its first frame is black too
@@ -198,22 +198,7 @@ float depth(float2 p, constant Uniforms &u, constant float3 *drops) {
 fragment float4 fluid(float4 pos [[position]], constant Uniforms &u [[buffer(0)]], constant float3 *drops [[buffer(1)]]) {
     if (u.still > 0) return float4(0, 0, 0, u.s);
     if (u.s >= 1) return float4(0, 0, 0, 1);
-    float px = 2 / u.size.y;
-    float2 p = (pos.xy * 2 - u.size) / u.size.y;
-    float d = depth(p, u, drops), shadow = 0.45 * smoothstep(0.0, 0.1, u.s);
-    if (d > 0.45) return float4(0, 0, 0, 1);  // too deep for any reflection
-    // a soft shadow on the desktop just ahead of the fluid
-    if (d < -px) return float4(0, 0, 0, shadow * exp(d * 16));
-    // wet black: the rounded lip and the waves behind it mirror a window up on the left
-    const float e = 0.004;
-    float2 g = float2(depth(p + float2(e, 0), u, drops), depth(p + float2(0, e), u, drops)) - d;
-    float3 n = normalize(float3(-g / e * (0.10 + 1.6 * exp(-max(d, 0.0) * 22)), 1));
-    float3 r = reflect(float3(0, 0, -1), n);
-    float window = smoothstep(0.35, 0.80, dot(r, normalize(float3(-0.55, -0.75, 0.45))));
-    float back = smoothstep(0.55, 0.95, dot(r, normalize(float3(0.75, 0.60, 0.25))));
-    float3 c = (float3(0.54, 0.59, 0.68) * window + float3(0.30, 0.26, 0.24) * back) * exp(-max(d, 0.0) * 11);
-    c = c * (1 - smoothstep(0.55, 0.9, u.s)) + (hash(pos.xy) - 0.5) / 255;
-    float edge = smoothstep(-px, px, d);
-    return float4(saturate(c) * edge, mix(shadow, 1.0, edge));
+    float d = depth((pos.xy * 2 - u.size) / u.size.y, u, drops);
+    return float4(0, 0, 0, saturate(0.5 + d / fwidth(d)));  // flat ink: reflections and shadows made it look like plastic
 }
 """#

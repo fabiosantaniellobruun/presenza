@@ -9,7 +9,7 @@ import AppKit
 import Metal
 import MetalPerformanceShaders
 
-let size = 720, fps = 60, seconds = 2.2
+let size = 504, fps = 60, seconds = 2.2
 
 let shader = #"""
 #include <metal_stdlib>
