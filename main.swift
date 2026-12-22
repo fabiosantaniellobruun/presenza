@@ -8,6 +8,21 @@ let awayKey = "awaySeconds"
 let defaultAwaySeconds: TimeInterval = 8
 // after Annulla: long enough to look at your phone without the warning coming straight back
 let snoozeSeconds: TimeInterval = 30
+// calibrate: this long without touching keyboard or mouse, and the camera comes on to look for you.
+// Shorter lights it up at every pause, longer delays the lock by as much
+let quietSeconds: TimeInterval = 5
+// once on it stays on this long: the green light mustn't blink at every pause while you read
+let minCameraSeconds: TimeInterval = 30
+
+/// Seconds since the keyboard, mouse or trackpad was last touched. Needs no permission.
+func idleTime() -> TimeInterval {
+    CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: CGEventType(rawValue: ~0)!)  // ~0: any input
+}
+
+/// While you type or move the mouse you're here: the camera has nothing to add. `onFor` is nil while it's off.
+func needsCamera(idle: TimeInterval, onFor: TimeInterval?) -> Bool {
+    idle >= quietSeconds || (onFor ?? .infinity) < minCameraSeconds
+}
 
 /// Absence countdown over the analysed frames.
 struct Presence {
@@ -61,19 +76,23 @@ final class Watcher: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
         return true
     }
 
+    // don't lower the frame rate to save power: the camera is shared, it would slow down video calls too
     func start() { queue.async { self.session.startRunning() } }
-    // fresh state on restart: the camera's dark warm-up frames must not count as "gone"
-    func stop() { queue.async { self.session.stopRunning(); self.presence = Presence() } }
+    // fresh state on restart: the camera's dark warm-up frames must not count as "gone". Annulla still holds
+    func stop() { queue.async { self.session.stopRunning(); self.presence = Presence(snoozeUntil: self.presence.snoozeUntil) } }
     func snooze() { queue.async { self.presence.snoozeUntil = Date() + snoozeSeconds } }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput buffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         let now = Date()
         guard now.timeIntervalSince(presence.lastFrame) >= 1 else { return }  // ~1 analysis/s is plenty
-        let face = VNDetectFaceRectanglesRequest()
-        let body = VNDetectHumanRectanglesRequest()  // head + shoulders: still sees you when you turn away
-        // a Vision error means "don't know", never "nobody here"
-        guard (try? VNImageRequestHandler(cmSampleBuffer: buffer, options: [:]).perform([face, body])) != nil else { return }
-        let seen = !(face.results ?? []).isEmpty || !(body.results ?? []).isEmpty
+        var seen = idleTime() < quietSeconds
+        if !seen {
+            let face = VNDetectFaceRectanglesRequest()
+            let body = VNDetectHumanRectanglesRequest()  // head + shoulders: still sees you when you turn away
+            // a Vision error means "don't know", never "nobody here"
+            guard (try? VNImageRequestHandler(cmSampleBuffer: buffer, options: [:]).perform([face, body])) != nil else { return }
+            seen = !(face.results ?? []).isEmpty || !(body.results ?? []).isEmpty
+        }
         // floor: a hand-edited 0 would lock on the first missed frame
         let away = max(3, UserDefaults.standard.double(forKey: awayKey))
         let left = presence.countdown(seen: seen, at: now, away: away)
@@ -137,28 +156,42 @@ final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
+/// A transparent panel that floats over every Space without ever becoming active.
+func overlayPanel(level: NSWindow.Level) -> NSPanel {
+    let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    panel.isOpaque = false
+    panel.backgroundColor = .clear
+    panel.hasShadow = false
+    panel.level = level
+    panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+    panel.hidesOnDeactivate = false
+    return panel
+}
+
+extension NSScreen {
+    /// The screen you're working on.
+    static var underPointer: NSScreen? { screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? main }
+}
+
 final class Island {
     static let size = NSSize(width: 520, height: 140)
     let model = IslandModel()
-    let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    // over the menu bar, so it can cover the notch, and over the curtain, so Annulla stays clickable
+    let panel = overlayPanel(level: NSWindow.Level(NSWindow.Level.screenSaver.rawValue + 1))
 
     init() {
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        panel.level = .statusBar  // above the menu bar, so it can cover the notch
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        panel.hidesOnDeactivate = false
         let view = FirstMouseHostingView(rootView: IslandView(model: model))
         view.sizingOptions = []
         view.autoresizingMask = [.width, .height]
         panel.contentView = view
     }
 
+    private var hiding: DispatchWorkItem?
+
     func show(_ seconds: Int) {
-        // on the screen you're working on (where the pointer is)
-        if model.secondsLeft == nil,
-           let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main {
+        hiding?.cancel()
+        hiding = nil
+        if model.secondsLeft == nil, let screen = NSScreen.underPointer {
             model.notch = screen.safeAreaInsets.top
             let s = Self.size, f = screen.frame
             panel.setFrame(NSRect(x: f.midX - s.width / 2, y: f.maxY - s.height, width: s.width, height: s.height), display: true)
@@ -167,7 +200,15 @@ final class Island {
         model.secondsLeft = seconds
     }
 
+    func hide(after delay: TimeInterval) {
+        guard model.secondsLeft != nil, hiding == nil else { return }
+        hiding = DispatchWorkItem(block: hide)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: hiding!)
+    }
+
     func hide() {
+        hiding?.cancel()
+        hiding = nil
         guard model.secondsLeft != nil else { return }
         model.secondsLeft = nil
         // after the closing animation, unless it came back meanwhile
@@ -182,9 +223,14 @@ final class Island {
 final class App: NSObject, NSApplicationDelegate {
     let watcher = Watcher()
     let island = Island()
+    let curtain = Curtain()
     var item: NSStatusItem!
     var settings: NSWindow?
     var paused = false
+    var locked = false
+    var clock: Timer?  // nil until the camera can be used
+    var awake: NSObjectProtocol?
+    var cameraSince: Date?  // nil while it's off
 
     func applicationDidFinishLaunching(_ note: Notification) {
         UserDefaults.standard.register(defaults: [awayKey: defaultAwaySeconds])
@@ -200,25 +246,39 @@ final class App: NSObject, NSApplicationDelegate {
         item.menu = menu
         updateIcon()
 
+        DispatchQueue.global(qos: .utility).async { _ = FluidView.pipeline }  // compile the shader before it's needed
+
         island.model.onCancel = {
             self.watcher.snooze()
+            self.curtain.open()
             self.island.hide()
         }
         watcher.onCountdown = { left in
-            guard let left, !self.paused else { return self.island.hide() }
-            if left > 0 { return self.island.show(Int(left.rounded(.up))) }
-            self.island.hide()
-            lockScreen()
+            // camera off: a last frame can still come in while it stops
+            guard let left, self.cameraSince != nil else { return self.standDown() }
+            // from black on, the curtain leads: the countdown has already restarted behind it
+            guard self.curtain.phase != .shut else { return }
+            if left > 0 { self.island.show(Int(left.rounded(.up))) }
+            if left <= Curtain.closing {
+                self.curtain.close(over: max(left, 1), onBlack: self.island.hide) {
+                    self.updateCamera()  // last look at keyboard and mouse
+                    if self.curtain.phase == .shut { lockScreen() }
+                }
+            }
         }
 
         // camera off while locked: green light off, no frames analysed behind the lock screen
         let dnc = DistributedNotificationCenter.default()
         dnc.addObserver(forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main) { _ in
-            self.watcher.stop()
+            self.locked = true
             self.island.hide()
+            self.curtain.hold()
+            self.updateCamera()
         }
         dnc.addObserver(forName: .init("com.apple.screenIsUnlocked"), object: nil, queue: .main) { _ in
-            if !self.paused { self.watcher.start() }
+            self.locked = false
+            self.curtain.remove()
+            self.updateCamera()
         }
 
         AVCaptureDevice.requestAccess(for: .video) { granted in
@@ -226,20 +286,43 @@ final class App: NSObject, NSApplicationDelegate {
                 guard granted, self.watcher.configure() else {
                     return self.fail(String(localized: "Presenza non può usare la fotocamera. Abilitala in Impostazioni di Sistema › Privacy e sicurezza › Fotocamera, poi riapri l'app."))
                 }
-                self.watcher.start()
+                // with the camera off this is an idle background app: without this App Nap would slow the clock down
+                self.awake = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Watching for you leaving")
+                self.clock = Timer(timeInterval: 1, repeats: true) { _ in self.updateCamera() }
+                RunLoop.main.add(self.clock!, forMode: .common)  // also while a menu is open
             }
+        }
+    }
+
+    /// You're here after all. The warning goes a moment later, or a click on its way to Annulla would
+    /// land on whatever is behind it.
+    func standDown() {
+        curtain.open()
+        island.hide(after: 1)
+    }
+
+    func updateCamera() {
+        let idle = idleTime()
+        // the warning only comes up with keyboard and mouse quiet: touching them now is as good as Annulla
+        if idle < quietSeconds, island.model.secondsLeft != nil || curtain.phase != .open {
+            watcher.snooze()
+            standDown()
+        }
+        let on = clock != nil && !paused && !locked && needsCamera(idle: idle, onFor: cameraSince.map { -$0.timeIntervalSinceNow })
+        guard on != (cameraSince != nil) else { return }
+        cameraSince = on ? Date() : nil
+        if on {
+            watcher.start()
+        } else {
+            watcher.stop()
+            standDown()
         }
     }
 
     @objc func togglePause(_ sender: NSMenuItem) {
         paused.toggle()
         sender.title = paused ? String(localized: "Riprendi") : String(localized: "Pausa")
-        if paused {
-            watcher.stop()
-            island.hide()
-        } else {
-            watcher.start()
-        }
+        updateCamera()
         updateIcon()
     }
 
@@ -283,7 +366,12 @@ if CommandLine.arguments.contains("--selftest") {
     p.snoozeUntil = t0 + TimeInterval(n + 5)
     precondition(p.countdown(seen: false, at: t0 + TimeInterval(n), away: away) == nil, "Annulla must hold off the countdown")
     precondition(p.countdown(seen: false, at: t0 + 100, away: away) == nil, "a gap in frames must restart the countdown")
+    precondition(!needsCamera(idle: 0, onFor: nil) && needsCamera(idle: quietSeconds, onFor: nil), "camera off while you use the Mac, on when it goes quiet")
+    precondition(needsCamera(idle: 0, onFor: 1) && !needsCamera(idle: 0, onFor: minCameraSeconds), "once on, the camera stays on for a while")
+    precondition(idleTime() >= 0, "no idle time")
     precondition(lockSymbol() != nil, "SACLockScreenImmediate not found: locking would fall back to pmset")
+    precondition(FluidView.pipeline != nil, "the curtain's shader doesn't compile")
+    precondition(Bundle.main.url(forResource: "Lock", withExtension: "mov") != nil, "Lock.mov is missing from the bundle")
     // without the (empty) Italian table macOS shows English even when Italian is chosen
     precondition(["it", "en"].allSatisfy { Bundle.main.path(forResource: "Localizable", ofType: "strings", inDirectory: nil, forLocalization: $0) != nil },
                  "the bundle must carry a Localizable.strings for both Italian and English")

@@ -20,7 +20,7 @@ for a moment, click **Cancel**.
 
 ## Install
 
-1. Download `Presenza-1.0.dmg` from the [latest release](https://github.com/fabiosantaniellobruun/presenza/releases/latest).
+1. Download `Presenza-1.1.dmg` from the [latest release](https://github.com/fabiosantaniellobruun/presenza/releases/latest).
 2. Open it and drag **Presenza** into **Applications**.
 3. Launch Presenza and allow camera access when macOS asks. Presenza lives in the menu bar, as an
    eye icon (there is no Dock icon).
@@ -43,9 +43,14 @@ xattr -dr com.apple.quarantine /Applications/Presenza.app
 
 ## Using it
 
+- While you use the keyboard, mouse or trackpad the camera stays off: you're there. It comes on after
+  5 seconds without touching them, and once on it stays on for at least 30.
 - When the camera sees neither your face nor your head and shoulders, **"Heading out?"** appears at
-  the top of the screen with the seconds left. At zero the screen locks.
-- **Cancel** stops the lock and leaves you alone for 30 seconds.
+  the top of the screen with the seconds left. In the last three, a black fluid closes in from the
+  edges of every screen; on the black a padlock shuts with a clack, then the screen locks. With
+  **Reduce motion** on, a plain fade replaces the fluid.
+- **Cancel** stops the lock and leaves you alone for 30 seconds. If you come back before the lock, it
+  stops by itself; touching the keyboard or mouse is as good as **Cancel**.
 - When you're back, unlock your Mac as usual: Touch ID, Apple Watch or password. Presenza doesn't
   unlock: macOS doesn't allow it, and it wouldn't be safe, since it recognises *a* person, not *you*.
 - From the eye menu: **Pause**, **Lock Now** and **Settings…**, where you choose how many seconds
@@ -54,8 +59,9 @@ xattr -dr com.apple.quarantine /Applications/Presenza.app
 ## Privacy
 
 Camera frames are analysed on your Mac, one per second, with Apple's Vision framework. They are
-never saved or sent anywhere: Presenza doesn't use the network. While the screen is locked or
-Presenza is paused, the camera is off.
+never saved or sent anywhere: Presenza doesn't use the network. The camera is off while you use
+the keyboard or mouse, while the screen is locked and while Presenza is paused. All Presenza reads
+from the keyboard and mouse is how many seconds ago you last touched them, never what you type.
 
 ## Uninstall
 
@@ -78,6 +84,9 @@ builds `Presenza.app`, signed ad hoc, and runs its self-check.
 ```
 
 also builds `dist/Presenza-<version>.dmg`, to share.
+
+The padlock is a ready-made video, `Lock.mov`. To change it, use the path tracer that rendered it,
+[`tools/render-lock.swift`](tools/render-lock.swift) (needs ffmpeg).
 
 ## License
 

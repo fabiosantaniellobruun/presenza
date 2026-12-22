@@ -14,7 +14,7 @@ rm -rf "$APP" build
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" build
 cp Info.plist "$APP/Contents/"
 plutil -lint -s Info.plist ./*.lproj/*.strings
-cp -R en.lproj it.lproj "$APP/Contents/Resources/"
+cp -R en.lproj it.lproj Lock.mov "$APP/Contents/Resources/"
 # Liquid Glass icon (Assets.car) on macOS 26, AppIcon.icns before. Absolute paths: actool
 # resolves relative ones against its own background process, not this folder.
 xcrun actool "$PWD/AppIcon.icon" --compile "$PWD/$APP/Contents/Resources" --platform macosx \

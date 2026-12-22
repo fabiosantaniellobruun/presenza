@@ -20,7 +20,7 @@ solo girato un attimo, premi **Annulla**.
 
 ## Installazione
 
-1. Scarica `Presenza-1.0.dmg` dall'[ultima release](https://github.com/fabiosantaniellobruun/presenza/releases/latest).
+1. Scarica `Presenza-1.1.dmg` dall'[ultima release](https://github.com/fabiosantaniellobruun/presenza/releases/latest).
 2. Aprilo e trascina **Presenza** in **Applicazioni**.
 3. Avvia Presenza e consenti l'accesso alla fotocamera quando macOS lo chiede. Presenza vive nella
    barra dei menu, con l'icona di un occhio (non c'è l'icona nel Dock).
@@ -43,9 +43,14 @@ xattr -dr com.apple.quarantine /Applications/Presenza.app
 
 ## Come si usa
 
+- Mentre usi tastiera, mouse o trackpad la fotocamera resta spenta: sei lì. Si accende quando non li
+  tocchi da 5 secondi, e una volta accesa lo resta per almeno 30.
 - Quando la fotocamera non vede né la tua faccia né testa e spalle, in alto al centro compare
-  **"Te ne stai andando?"** con i secondi che mancano. Allo zero lo schermo si blocca.
-- **Annulla** ferma il blocco e lascia stare per 30 secondi.
+  **"Te ne stai andando?"** con i secondi che mancano. Negli ultimi tre un fluido nero si chiude dai
+  bordi degli schermi verso il centro; sul nero un lucchetto si chiude con un clack, poi lo schermo si
+  blocca. Con **Riduci movimento** attivo, al posto del fluido c'è una semplice dissolvenza.
+- **Annulla** ferma il blocco e lascia stare per 30 secondi. Se torni davanti al Mac prima del blocco
+  si ferma da solo; se tocchi tastiera o mouse, è come premere **Annulla**.
 - Quando torni, sblocca il Mac come sempre: Touch ID, Apple Watch o password. Presenza non sblocca:
   macOS non lo permette, e non sarebbe sicuro, perché riconosce *una* persona, non *te*.
 - Dal menu dell'occhio: **Pausa**, **Blocca ora** e **Impostazioni…**, dove scegli dopo quanti
@@ -54,8 +59,9 @@ xattr -dr com.apple.quarantine /Applications/Presenza.app
 ## Privacy
 
 Le immagini della fotocamera vengono analizzate sul Mac, una al secondo, con il framework Vision di
-Apple. Non vengono salvate né inviate: Presenza non usa la rete. Mentre lo schermo è bloccato o
-Presenza è in pausa, la fotocamera è spenta.
+Apple. Non vengono salvate né inviate: Presenza non usa la rete. La fotocamera è spenta mentre usi
+tastiera o mouse, a schermo bloccato e quando Presenza è in pausa. Di tastiera e mouse Presenza legge
+solo da quanti secondi non li tocchi, mai che cosa scrivi.
 
 ## Disinstallare
 
@@ -78,6 +84,9 @@ crea `Presenza.app`, firmata ad hoc, e ne esegue il selftest.
 ```
 
 crea anche `dist/Presenza-<versione>.dmg`, da distribuire.
+
+Il lucchetto è un video già pronto, `Lock.mov`. Per cambiarlo c'è il path tracer che lo ha generato,
+[`tools/render-lock.swift`](tools/render-lock.swift) (serve ffmpeg).
 
 ## Licenza
 
