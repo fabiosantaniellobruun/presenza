@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/cover.jpg" alt="Presenza: the warning that grows out of the notch on a Mac, reading “Heading out?” and “Locking the screen in 5 s”, with a Cancel button" width="880">
+  <img src="docs/cover.gif" alt="Presenza: a black fluid closes in over a Mac's screen from the edges, then a padlock shuts on the black" width="880">
 </p>
 
 # Presenza
@@ -12,6 +12,16 @@ for a moment, click **Cancel**.
 
 > The interface is in **English** and **Italian**: it follows the system language, or you pick one
 > in Settings. [README in italiano](README.it.md).
+
+## It's not a security tool
+
+Presenza doesn't make your Mac any safer, and it has plenty of holes, some of them obvious: it
+recognises *a* person, not *you*, so it has nothing to say to whoever sits down in front of it;
+touching the keyboard or mouse during the countdown cancels the lock; and it can be paused or quit
+from the menu bar. Take it for what it is: a small, friendly utility for anyone who often forgets to
+lock their computer at the office and would rather not get pranked by a passing colleague, or leave
+their things in view on the desktop. To actually protect your Mac, lock it yourself (Control-Command-Q)
+and set a short delay before it locks on its own in System Settings.
 
 ## Requirements
 

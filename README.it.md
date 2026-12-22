@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/cover.it.jpg" alt="Presenza: l'avviso che esce dal notch di un Mac, con «Te ne stai andando?», «Blocco lo schermo tra 5 s» e il pulsante Annulla" width="880">
+  <img src="docs/cover.gif" alt="Presenza: un fluido nero si chiude dai bordi sullo schermo di un Mac, poi sul nero si chiude un lucchetto" width="880">
 </p>
 
 # Presenza
@@ -12,6 +12,16 @@ solo girato un attimo, premi **Annulla**.
 
 > L'interfaccia è in **italiano** e in **inglese**: segue la lingua del sistema, oppure la scegli
 > nelle Impostazioni. [English README](README.md).
+
+## Non è uno strumento di sicurezza
+
+Presenza non rende il Mac più sicuro, e di falle ne ha parecchie, anche evidenti: riconosce *una*
+persona, non *te*, quindi a chiunque si sieda davanti non dice niente; toccare tastiera o mouse
+durante il conto alla rovescia annulla il blocco; e si può mettere in pausa o chiudere dalla barra
+dei menu. Va presa per quello che è: una piccola utility simpatica per chi in ufficio si scorda spesso
+di bloccare il computer e non vuole farsi fare scherzetti dal collega di passaggio, o lasciare in
+vista le proprie cose sulla scrivania. Per proteggere davvero il Mac, bloccalo tu (Ctrl-Cmd-Q) e
+imposta in Impostazioni di Sistema un tempo breve prima che si blocchi da solo.
 
 ## Requisiti
 
